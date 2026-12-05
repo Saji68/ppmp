@@ -1,0 +1,53 @@
+name: Deploy PPMP to Cloudflare
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ppmp-production
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.event_name == 'workflow_dispatch' || vars.APP_BASE_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      NEXT_TELEMETRY_DISABLED: '1'
+      WRANGLER_SEND_METRICS: 'false'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Check configuration
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          SESSION_SECRET: ${{ secrets.SESSION_SECRET }}
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+        run: node scripts/prepare-deploy.mjs
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run test:cloud
+      # در زمان build هیچ رمز یا اتصال واقعی دیتابیس لازم نیست.
+      - run: npm run cf:build
+      - name: Deploy code and runtime secrets together
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx wrangler deploy --keep-vars --secrets-file "$RUNNER_TEMP/ppmp-runtime-secrets.json"
+      - name: Check public database health
+        env:
+          APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+        run: node scripts/check-online.mjs
+      - name: Remove temporary secrets
+        if: always()
+        run: node -e "require('node:fs').rmSync(process.env.RUNNER_TEMP + '/ppmp-runtime-secrets.json', {force:true})"

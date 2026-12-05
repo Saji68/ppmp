@@ -1,0 +1,50 @@
+name: Database setup or admin reset
+
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: 'initialize = create/update tables; reset-admin = replace admin password'
+        required: true
+        default: initialize
+        type: choice
+        options: [initialize, migrate-only, reset-admin]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ppmp-production
+  cancel-in-progress: false
+
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      NODE_ENV: production
+      DATABASE_URL: ${{ secrets.MIGRATION_DATABASE_URL }}
+      DATABASE_SSL: 'true'
+      APP_BASE_URL: ${{ vars.APP_BASE_URL }}
+      ADMIN_USERNAME: ${{ vars.ADMIN_USERNAME || 'admin' }}
+      ADMIN_NAME: ${{ vars.ADMIN_NAME || 'مدیر سامانه' }}
+      ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Check database configuration
+        run: node -e "if (!process.env.DATABASE_URL || !process.env.APP_BASE_URL || (process.env.ADMIN_PASSWORD || '').length < 12) throw new Error('Set MIGRATION_DATABASE_URL, APP_BASE_URL and ADMIN_PASSWORD (at least 12 characters) first')"
+      - run: npm ci --include=dev --no-audit --no-fund
+      - name: Apply schema migrations
+        run: npm run db:migrate
+      - name: Initialize without changing an existing password
+        if: inputs.operation == 'initialize'
+        run: npm run setup:cloud
+      - name: Reset the specified admin password
+        if: inputs.operation == 'reset-admin'
+        run: npm run create:admin
+      - name: Verify tables and RLS
+        run: npm run db:check
