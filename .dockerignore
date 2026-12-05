@@ -1,0 +1,11 @@
+node_modules
+.next
+.git
+.env
+.env.local
+backups
+*.log
+npm-debug.log*
+README.md
+IMPLEMENTATION_PLAN.md
+PROGRESS.md

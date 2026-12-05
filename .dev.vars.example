@@ -1,0 +1,8 @@
+# فقط برای آزمایش محلی Worker؛ این فایل حاوی رمز واقعی نیست.
+NEXTJS_ENV=development
+DEPLOYMENT_TARGET=local
+DATABASE_URL=postgresql://postgres.PROJECT_REF:ENCODED_PASSWORD@POOLER_HOST:6543/postgres
+DATABASE_SSL=true
+SESSION_SECRET=REPLACE_WITH_A_RANDOM_SECRET_AT_LEAST_32_CHARACTERS
+APP_BASE_URL=http://localhost:8787
+COOKIE_SECURE=false

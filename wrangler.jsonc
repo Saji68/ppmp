@@ -1,0 +1,19 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ppmp",
+  "main": "cloudflare-entry.ts",
+  "compatibility_date": "2026-11-02",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "ppmp" }],
+  "observability": { "enabled": true, "head_sampling_rate": 0.1 },
+  "vars": {
+    "DEPLOYMENT_TARGET": "cloudflare",
+    "DATABASE_SSL": "true",
+    "DATABASE_POOL_MAX": "2",
+    "COOKIE_SECURE": "true"
+  }
+}

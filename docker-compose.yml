@@ -1,0 +1,55 @@
+# ============================================================================
+#  اجرای کامل سامانه با یک دستور:
+#      docker compose up -d --build
+#  سپس دادهٔ نمونه (اختیاری):
+#      docker compose exec app npm run db:seed
+# ============================================================================
+
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: collab-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-collab}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-collab}
+      POSTGRES_DB: ${POSTGRES_DB:-collab_experience}
+      # برای مرتب‌سازی درست متن فارسی
+      LANG: en_US.utf8
+    volumes:
+      - db-data:/var/lib/postgresql/data
+      # پشتیبان‌گیری: فایل‌های dump در این پوشه قابل دسترس‌اند
+      - ./backups:/backups
+    ports:
+      # اگر نمی‌خواهید دیتابیس از بیرون سرور در دسترس باشد، این بخش را حذف کنید
+      - '${POSTGRES_PORT:-5432}:5432'
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U ${POSTGRES_USER:-collab} -d ${POSTGRES_DB:-collab_experience}']
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    container_name: collab-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-collab}:${POSTGRES_PASSWORD:-collab}@db:5432/${POSTGRES_DB:-collab_experience}
+      SESSION_SECRET: ${SESSION_SECRET:?لطفاً SESSION_SECRET را در فایل .env تنظیم کنید}
+      SESSION_TTL_HOURS: ${SESSION_TTL_HOURS:-12}
+      APP_BASE_URL: ${APP_BASE_URL:-http://localhost:3000}
+      COOKIE_SECURE: ${COOKIE_SECURE:-}
+      ADMIN_USERNAME: ${ADMIN_USERNAME:-admin}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-مدیر سامانه}
+      RATE_LIMIT_SUBMIT_PER_HOUR: ${RATE_LIMIT_SUBMIT_PER_HOUR:-30}
+      RATE_LIMIT_READ_PER_HOUR: ${RATE_LIMIT_READ_PER_HOUR:-300}
+      RATE_LIMIT_LOGIN_PER_HOUR: ${RATE_LIMIT_LOGIN_PER_HOUR:-20}
+    ports:
+      - '${APP_PORT:-3000}:3000'
+
+volumes:
+  db-data:
